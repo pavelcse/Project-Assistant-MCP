@@ -18,6 +18,46 @@ async def call(session: ClientSession, name: str, args: dict) -> str:
     return text
 
 
+async def show_resource(session: ClientSession, uri: str) -> None:
+    """Read one resource and print it. A bad uri raises, so we catch it."""
+    print(f"\n> read {uri}")
+    try:
+        result = await session.read_resource(uri)
+        print(f"  {result.contents[0].text}")
+    except Exception as e:
+        print(f"  [ERROR] {e}")
+
+
+async def demo_resources(session: ClientSession) -> None:
+    resources = await session.list_resources()
+    print("\nResources:")
+    for resource in resources.resources:
+        print(f"  - {resource.uri}")
+
+    templates = await session.list_resource_templates()
+    print("Resource templates:")
+    for template in templates.resource_templates:
+        print(f"  - {template.uri_template}")
+
+    await show_resource(session, "task://1")
+    await show_resource(session, "task://2")
+    await show_resource(session, "project://overview")
+    # Deliberately bad read: the client must survive it
+    await show_resource(session, "task://99")
+
+
+async def demo_prompts(session: ClientSession) -> None:
+    prompts = await session.list_prompts()
+    print("\nPrompts:")
+    for prompt in prompts.prompts:
+        print(f"  - {prompt.name}")
+
+    result = await session.get_prompt("plan_my_day")
+    print("\n> plan_my_day")
+    for message in result.messages:
+        print(f"  [{message.role}] {message.content.text}")
+
+
 async def main() -> None:
     # Scratch folder, so the demo never touches your real .devtasks.json
     with tempfile.TemporaryDirectory() as scratch:
@@ -50,6 +90,8 @@ async def main() -> None:
                 await call(session, "scan_todos", {})
                 # Deliberately bad call: the client must survive it
                 await call(session, "add_task", {"title": "   ", "priority": "high"})
+                await demo_resources(session)
+                await demo_prompts(session)
 
 
 if __name__ == "__main__":
