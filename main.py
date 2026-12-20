@@ -14,11 +14,19 @@ from mcp.server.mcpserver.exceptions import (
 from collections import Counter
 from fnmatch import fnmatch
 
-mcp = MCPServer('ProjectAssistant')
+mcp = MCPServer("ProjectAssistant")
 tasks_lock = asyncio.Lock()
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "__pycache__"}
-SECRET_PATTERNS = (".env", ".env.*", "*.pem", "*.key", "id_rsa*", "id_ed25519*", "*.p12")
+SECRET_PATTERNS = (
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "id_rsa*",
+    "id_ed25519*",
+    "*.p12",
+)
 MAX_FILE_BYTES = 1_000_000
 MAX_RESULTS = 50
 MAX_LINE_CHARS = 200
@@ -29,10 +37,12 @@ def is_secret_file(name: str) -> bool:
     """Return True for file names that may hold secrets (keys, .env files)."""
     return any(fnmatch(name, pattern) for pattern in SECRET_PATTERNS)
 
+
 def is_binary(path: Path) -> bool:
     """Return True if the start of the file contains a null byte."""
     with path.open("rb") as f:
         return b"\x00" in f.read(1024)
+
 
 def find_todos(start: Path, root: Path) -> tuple[list[tuple[str, int, str, str]], int]:
     """Find TODO/FIXME/HACK comments under start.
@@ -60,13 +70,19 @@ def find_todos(start: Path, root: Path) -> tuple[list[tuple[str, int, str, str]]
                         if match:
                             rel = path.relative_to(root).as_posix()
                             hits.append(
-                                (rel, line_no, match.group(1), line.strip()[:MAX_LINE_CHARS])
+                                (
+                                    rel,
+                                    line_no,
+                                    match.group(1),
+                                    line.strip()[:MAX_LINE_CHARS],
+                                )
                             )
                 scanned += 1
             except OSError:
                 continue
     hits.sort(key=lambda h: (h[0], h[1]))
     return hits, scanned
+
 
 def read_git_branch(root: Path) -> str:
     """Return the current git branch of the project, read from .git/HEAD."""
@@ -78,6 +94,7 @@ def read_git_branch(root: Path) -> str:
         return head.removeprefix("ref: refs/heads/")
     return f"detached at {head[:7]}"
 
+
 def count_files_by_extension(root: Path) -> Counter:
     """Count project files by extension, skipping folders in SKIP_DIRS."""
     counts = Counter()
@@ -86,6 +103,7 @@ def count_files_by_extension(root: Path) -> Counter:
         for name in filenames:
             counts[Path(name).suffix.lower() or "(none)"] += 1
     return counts
+
 
 def get_project_root() -> Path:
     """Return the project folder the server works on.
@@ -99,12 +117,14 @@ def get_project_root() -> Path:
         return Path(env_root).resolve()
     return Path(__file__).resolve().parent
 
+
 def get_tasks_file() -> Path:
     """Return the path to the tasks file (.devtasks.json in the project root).
 
     Only builds the path. It does not create or open the file.
     """
     return get_project_root() / ".devtasks.json"
+
 
 def load_tasks() -> list[dict]:
     """Read all tasks from the tasks file.
@@ -130,6 +150,7 @@ def load_tasks() -> list[dict]:
         )
     return data
 
+
 def save_tasks(tasks: list[dict]) -> None:
     """Write all tasks to the tasks file atomically.
 
@@ -147,6 +168,7 @@ def save_tasks(tasks: list[dict]) -> None:
     finally:
         temp_path.unlink(missing_ok=True)
 
+
 def next_id(tasks: list[dict]) -> int:
     """Return the next free task id (highest existing id + 1, or 1 if there are none).
 
@@ -154,9 +176,11 @@ def next_id(tasks: list[dict]) -> int:
     """
     return max((t["id"] for t in tasks), default=0) + 1
 
+
 def format_task_line(t: dict) -> str:
     """Format one task as a single line: #2 [high] [open] Fix login bug."""
     return f"#{t['id']} [{t['priority']}] [{t['status']}] {t['title']}"
+
 
 @mcp.tool()
 async def add_task(
@@ -177,7 +201,7 @@ async def add_task(
     if len(title) > 200:
         raise ToolError(
             f"Title is too long ({len(title)} characters). The limit is 200."
-            )
+        )
 
     try:
         async with tasks_lock:
@@ -195,6 +219,7 @@ async def add_task(
         raise ToolError(str(e)) from e
 
     return f"Added task #{task['id']} [{priority}]: {title}"
+
 
 @mcp.tool()
 async def list_tasks(status: Literal["open", "done", "all"] = "open") -> str:
@@ -221,6 +246,7 @@ async def list_tasks(status: Literal["open", "done", "all"] = "open") -> str:
         return "No tasks yet." if status == "all" else f"No {status} tasks yet."
 
     return "\n".join(format_task_line(t) for t in tasks)
+
 
 @mcp.tool()
 async def complete_task(task_id: int) -> str:
@@ -252,6 +278,7 @@ async def complete_task(task_id: int) -> str:
         raise ToolError(str(e)) from e
 
     return f"Completed task #{task_id}: {task['title']}"
+
 
 @mcp.tool()
 async def scan_todos(directory: str | None = None) -> str:
@@ -292,10 +319,11 @@ async def scan_todos(directory: str | None = None) -> str:
     lines = [f"{path}:{line_no} [{kw}] {text}" for path, line_no, kw, text in shown]
     return header + "\n" + "\n".join(lines)
 
+
 @mcp.resource(
     "task://{id}",
     mime_type="text/plain",
-    description="Full details of one task, addressed by its numeric id, e.g. task://1"
+    description="Full details of one task, addressed by its numeric id, e.g. task://1",
 )
 async def task_detail(id: str) -> str:
     """Return the full details of a task as a string.
@@ -332,6 +360,7 @@ async def task_detail(id: str) -> str:
         lines.append(f"Completed: {task['completed_at']}")
     return "\n".join(lines)
 
+
 @mcp.resource(
     "project://overview",
     mime_type="text/plain",
@@ -360,6 +389,7 @@ async def project_overview() -> str:
     else:
         lines.append("  (no files)")
     return "\n".join(lines)
+
 
 @mcp.prompt(description="Plan my working day from the open tasks in this project")
 async def plan_my_day() -> str:
