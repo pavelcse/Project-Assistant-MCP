@@ -143,4 +143,33 @@ async def list_tasks(status: Literal["open", "done", "all"] = "open") -> str:
         f"#{t['id']} [{t['priority']}] [{t['status']}] {t['title']}" for t in tasks
     )
 
+@mcp.tool()
+async def complete_task(task_id: int) -> str:
+    """Mark a task as done.
+
+    Args:
+        task_id: The id of the task, as shown by list_tasks (for example 3).
+
+    Returns a confirmation. If the task is already done, says so and changes
+    nothing. If the id does not exist, returns an error; use list_tasks to see
+    valid ids.
+    """
+    try:
+        async with tasks_lock:
+            tasks = load_tasks()
+            task = next((t for t in tasks if t["id"] == task_id), None)
+
+            if task is None:
+                raise ToolError(
+                    f"Task {task_id} not found. Use list_tasks to see valid ids."
+                )
+            if task["status"] == "done":
+                return f"Task #{task_id} is already done."
+            
+            task["status"] = "done"
+            task["completed_at"] = datetime.now().isoformat(timespec="seconds")
+            save_tasks(tasks)
+    except (ValueError, OSError) as e:
+        raise ToolError(str(e)) from e
     
+    return f"Completed task #{task_id}: {task['title']}"
