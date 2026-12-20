@@ -114,3 +114,33 @@ async def add_task(
         raise ToolError(str(e)) from e
 
     return f"Added task #{task['id']} [{priority}]: {title}"
+
+@mcp.tool()
+async def list_tasks(status: Literal["open", "done", "all"] = "open") -> str:
+    """List the tasks in the project's task list.
+
+    Args:
+        status: Which tasks to show. One of "open", "done" or "all".
+            Defaults to "open".
+
+    Returns one line per task, for example: #2 [high] [open] Fix login bug
+    (id, priority, status, title). If there are no matching tasks, returns a
+    short message saying so.
+    """
+    try:
+        async with tasks_lock:
+            tasks = load_tasks()
+    except ValueError as e:
+        raise ToolError(str(e)) from e
+
+    if status != "all":
+        tasks = [t for t in tasks if t["status"] == status]
+
+    if not tasks:
+        return "No tasks yet." if status == "all" else f"No {status} tasks yet."
+
+    return "\n".join(
+        f"#{t['id']} [{t['priority']}] [{t['status']}] {t['title']}" for t in tasks
+    )
+
+    
