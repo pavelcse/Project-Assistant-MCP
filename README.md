@@ -20,14 +20,15 @@ server to do the real work.
 5. [Install](#5-install)
 6. [Run and test it](#6-run-and-test-it)
 7. [Use it with Claude Code](#7-use-it-with-claude-code)
-8. [Tools in detail](#8-tools-in-detail)
-9. [Resources in detail](#9-resources-in-detail)
-10. [The prompt in detail](#10-the-prompt-in-detail)
-11. [Where the data is saved](#11-where-the-data-is-saved)
-12. [Safety rules](#12-safety-rules)
-13. [Limits](#13-limits)
-14. [Problems and fixes](#14-problems-and-fixes)
-15. [Files in this project](#15-files-in-this-project)
+8. [Web chat](#8-web-chat)
+9. [Tools in detail](#9-tools-in-detail)
+10. [Resources in detail](#10-resources-in-detail)
+11. [The prompt in detail](#11-the-prompt-in-detail)
+12. [Where the data is saved](#12-where-the-data-is-saved)
+13. [Safety rules](#13-safety-rules)
+14. [Limits](#14-limits)
+15. [Problems and fixes](#15-problems-and-fixes)
+16. [Files in this project](#16-files-in-this-project)
 
 ---
 
@@ -247,7 +248,65 @@ rm -rf demo-project
 
 ---
 
-## 8. Tools in detail
+## 8. Web chat
+
+A chat page in your browser. You type in normal words. Claude picks **one** tool, resource or prompt, the app uses it,
+and the answer shows in the chat.
+
+It needs the **bridge** (it uses your Claude Code login, no API key). Keep the bridge on your own computer only.
+
+### Try it
+
+1. **Terminal 1:** start the bridge and leave it running.
+
+   ```bash
+   ./bridge/start-bridge.sh
+   ```
+
+2. **Terminal 2:** start the chat.
+
+   ```bash
+   uv run python chat_app.py
+   ```
+
+3. Open http://127.0.0.1:8000 and type these messages, one by one:
+
+   | You type | What happens |
+   |---|---|
+   | `add a high priority task: fix the login bug` | tool `add_task` |
+   | `add a low priority task: buy milk` | tool `add_task` |
+   | `show my open tasks` | tool `list_tasks` |
+   | `find TODO comments in the project` | tool `scan_todos` |
+   | `show the project overview` | resource `project://overview` |
+   | `show details of task 1` | resource `task://1` |
+   | `show details of task 99` | the error `Task 99 not found.` |
+   | `plan my day` | prompt `plan_my_day`, then Claude writes a plan |
+   | `what is the weather in Dhaka?` | nothing fits, Claude says why |
+
+   The small grey line under each reply shows what was used.
+
+4. Stop with `Ctrl+C`.
+
+### Good to know
+
+- The reply is the text from the server. Only the prompt goes through Claude a second time, to write the plan.
+- The chat has no memory. Say `complete task 2`, not `complete it`.
+- Tools that change data run **without asking**. The app listens on `127.0.0.1` only. Do not change this.
+- The chat works on this project. Tasks you add are saved in its `.devtasks.json` (not in git). To use another project, set `PROJECT_ROOT` (see section 7).
+- Settings: `CHAT_PORT` (default `8000`) and `BRIDGE_URL` (default `http://127.0.0.1:8791`).
+- After you change the code, stop the chat and start it again.
+
+### Command line version
+
+`llm_client.py` does the same for one request, in the terminal. It asks `y/N` before a tool that changes data.
+
+```bash
+uv run python llm_client.py "show my open tasks"
+```
+
+---
+
+## 9. Tools in detail
 
 A tool is an action. If something is wrong, a tool returns a clear error message.
 
@@ -347,7 +406,7 @@ Possible errors:
 
 ---
 
-## 9. Resources in detail
+## 10. Resources in detail
 
 A resource is information that you only **read**. Reading a resource never changes your data.
 
@@ -389,7 +448,7 @@ Files by extension:
 
 ---
 
-## 10. The prompt in detail
+## 11. The prompt in detail
 
 ### `plan_my_day`
 
@@ -409,7 +468,7 @@ Special cases:
 
 ---
 
-## 11. Where the data is saved
+## 12. Where the data is saved
 
 Tasks are saved in a file called **`.devtasks.json`** in the project folder. It is plain JSON, so you can open it in any editor.
 
@@ -447,7 +506,7 @@ Good to know:
 
 ---
 
-## 12. Safety rules
+## 13. Safety rules
 
 | Rule | Why |
 |---|---|
@@ -461,7 +520,7 @@ Good to know:
 
 ---
 
-## 13. Limits
+## 14. Limits
 
 | What | Limit |
 |---|---|
@@ -477,7 +536,7 @@ There is no tool to edit or delete a task yet. You can edit `.devtasks.json` by 
 
 ---
 
-## 14. Problems and fixes
+## 15. Problems and fixes
 
 | Problem | What to do |
 |---|---|
@@ -490,12 +549,17 @@ There is no tool to edit or delete a task yet. You can edit `.devtasks.json` by 
 
 ---
 
-## 15. Files in this project
+## 16. Files in this project
 
 | File | What it is |
 |---|---|
 | `main.py` | The server. All tools, resources and the prompt are here. |
-| `client.py` | A test script that starts the server and uses every part of it. |
+| `client.py` | A test script that starts the server and uses every part of it. No Claude needed. |
+| `llm_client.py` | Command line client. Claude picks a tool, resource or prompt from your sentence (needs the bridge). |
+| `chat_app.py` | The web chat server (needs the bridge). |
+| `static/index.html` | The chat page. |
+| `assistant_core.py` | Code shared by `llm_client.py` and `chat_app.py`: ask Claude to pick, then use the pick. |
+| `bridge/` | Dev bridge from the course. Lets the clients use your Claude Code login. See `bridge/README.md`. |
 | `pyproject.toml` | Project name and the packages it needs. |
 | `uv.lock` | The exact package versions (made by uv). |
 | `.python-version` | The Python version (3.12). |
