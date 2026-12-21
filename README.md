@@ -195,6 +195,56 @@ claude mcp add project-assistant -e PROJECT_ROOT=/full/path/to/other/project -- 
 
 Then the tasks file is saved in that other project, and `scan_todos` scans that project.
 
+### Try it on a small demo project
+
+You do not need a real project to try `scan_todos`. Make a small test folder **inside this project**.
+The server may scan any folder inside its own project, so no extra setup is needed.
+
+Run this in the project folder (the one that has `main.py`):
+
+```bash
+mkdir -p demo-project/src
+
+cat > demo-project/src/app.py <<'EOF'
+def login(user, password):
+    # TODO: add a check for empty passwords
+    return user == "admin"
+
+def save_report(data):
+    # FIXME: this crashes when data is None
+    print(data)
+EOF
+
+cat > demo-project/src/utils.js <<'EOF'
+// HACK: temporary fix, remove after the new API is ready
+function formatDate(d) {
+  return d.toString();
+}
+// TODO: write tests for formatDate
+EOF
+
+# A fake secret file. The scanner must skip it, so its TODO must NOT appear.
+echo "API_KEY=not-a-real-key  # TODO: never shown" > demo-project/.env
+```
+
+This makes 4 comments that can be found (2 TODO, 1 FIXME, 1 HACK) and one secret file that must be skipped.
+
+Now ask Claude:
+
+- "Scan the `demo-project` folder for TODO comments." Claude calls `scan_todos` with `directory` set to `demo-project`.
+  You should see 4 results, and nothing from `.env`.
+- "Add tasks for the most important ones." Claude calls `add_task` for each.
+- Run the `plan_my_day` prompt. The TODO count it shows covers the **whole** project, not only the demo folder.
+
+To remove the demo project when you are done:
+
+```bash
+rm -rf demo-project
+```
+
+> If you do not want to keep `demo-project/` in git, add the line `demo-project/` to `.gitignore`.
+> Note that `.gitignore` already ignores `.env`, so the fake secret file is never committed.
+
 ---
 
 ## 8. Tools in detail
