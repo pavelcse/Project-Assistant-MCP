@@ -306,6 +306,16 @@
       return node;
     }
 
+    // Show **bold** and *italic* from Claude's answers. Still safe: every piece is set with textContent, never innerHTML.
+    function setRichText(node, text) {
+      node.textContent = "";
+      text.split(/(\*\*[^*]+?\*\*|\*[^*\s][^*]*?\*)/g).forEach((part) => {
+        if (/^\*\*[^*]+\*\*$/.test(part)) node.append(el("strong", null, part.slice(2, -2)));
+        else if (/^\*[^*\s][^*]*\*$/.test(part)) node.append(el("em", null, part.slice(1, -1)));
+        else node.append(document.createTextNode(part));
+      });
+    }
+
     function addMessage(role) {
       welcome.hidden = true;
       clear.disabled = false;
@@ -390,7 +400,7 @@
           body: JSON.stringify({ message: text }),
         });
         const data = await response.json();
-        reply.bubble.textContent = data.reply ?? data.error ?? "Unknown error";
+        setRichText(reply.bubble, data.reply ?? data.error ?? "Unknown error");
         if (!response.ok || data.error) reply.row.classList.add("error");
         addMeta(reply, data.used);       // small tag: which tool Claude chose
       } catch (e) {

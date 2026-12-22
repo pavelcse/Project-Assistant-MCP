@@ -393,7 +393,7 @@ async def project_overview() -> str:
 
 @mcp.prompt(description="Plan my working day from the open tasks in this project")
 async def plan_my_day() -> str:
-    """Build a prompt asking Claude to rank the open tasks and pick the first three."""
+    """Build a prompt asking Claude to rank the open tasks and pick up to three to start with."""
     today = datetime.now().strftime("%Y-%m-%d")
 
     try:
@@ -427,13 +427,15 @@ async def plan_my_day() -> str:
     task_lines = "\n".join(
         f"{format_task_line(t)} (created {t['created_at'][:10]})" for t in open_tasks
     )
+    first = min(3, len(open_tasks))  # never ask for more tasks than are open
+    first_text = "the first task" if first == 1 else f"the first {first} tasks"
     return (
         f"Today is {today}. Help me plan my working day on this project.\n\n"
         f"My open tasks ({len(open_tasks)}):\n{task_lines}\n\n"
         f"{todo_summary}\n\n"
         "Instructions:\n"
         "- Rank the tasks by priority and age.\n"
-        "- Suggest the first three tasks to start with, with one short reason each.\n"
+        f"- Suggest {first_text} to start with, with one short reason each.\n"
         "- Flag any task that looks stale (created long ago and still open).\n"
         "- Use only the tasks listed above. The comment counts are context only; "
         "they are not tasks. Never invent tasks.\n"
